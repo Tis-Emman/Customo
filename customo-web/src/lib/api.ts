@@ -1,4 +1,4 @@
-import type { Dish } from "./menu";
+import type { Dish, Ingredient, Opt } from "./menu";
 import { lockStaff, staffToken } from "./staff";
 
 export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5080";
@@ -66,7 +66,22 @@ const json = async <T>(r: Promise<Response>): Promise<T> => (await r).json();
 export const staffLogin = (pin: string) => json<{ token: string; expiresAt: number }>(send("/api/staff/login", "POST", { pin }));
 
 // ---------- Menu ----------
-export const fetchMenu = () => get<Dish[]>("/api/menu");
+// Fills in fields an older API version leaves out (one "allergen" per ingredient, options without allergens),
+// so the menu keeps working while the website and the API are updated at different times
+type RawIngredient = Partial<Ingredient> & { allergen?: string | null };
+type RawDish = Omit<Partial<Dish>, "ingredients" | "options"> & { ingredients?: RawIngredient[]; options?: Partial<Opt>[] };
+export const fetchMenu = async () => (await get<RawDish[]>("/api/menu")).map((d): Dish => ({
+  id: d.id!, name: d.name ?? "", cat: d.cat ?? "", price: d.price ?? 0, description: d.description ?? null,
+  allergens: d.allergens ?? [], available: d.available ?? true,
+  ingredients: (d.ingredients ?? []).map((i) => ({
+    id: i.id!, name: i.name ?? "", removable: i.removable ?? false, available: i.available ?? true,
+    allergens: i.allergens ?? (i.allergen ? [i.allergen] : []),
+  })),
+  options: (d.options ?? []).map((o) => ({
+    id: o.id!, type: o.type ?? "Extra", name: o.name ?? "", delta: o.delta ?? 0,
+    allergens: o.allergens ?? [], available: o.available ?? true,
+  })),
+}));
 export const fetchAllergens = () => get<string[]>("/api/allergens");
 export const fetchCategories = () => get<string[]>("/api/categories");
 

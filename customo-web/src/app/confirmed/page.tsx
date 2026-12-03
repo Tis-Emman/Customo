@@ -49,12 +49,12 @@ export default function Confirmed() {
           <p className="text-mute">{t("Order #{id} · Table {table}", { id: o.id, table: o.table ?? "" })}</p>
         )}
         <ul className="w-full border-y border-line py-3">
-          {o.items.map((i, k) => <li key={k} className="py-1"><b>{i.qty}× {i.name}</b>{i.removed.length > 0 && <span className="text-sm text-mute"> · {t("No {name}", { name: i.removed.join(", ").toLowerCase() })}</span>}{i.opts.length > 0 && <span className="text-sm text-mute"> · {i.opts.join(", ")}</span>}</li>)}
+          {(o.items ?? []).map((i, k) => <li key={k} className="py-1"><b>{i.qty}× {i.name}</b>{(i.removed ?? []).length > 0 && <span className="text-sm text-mute"> · {t("No {name}", { name: i.removed.join(", ").toLowerCase() })}</span>}{(i.opts ?? []).length > 0 && <span className="text-sm text-mute"> · {i.opts.join(", ")}</span>}</li>)}
         </ul>
         <div className="flex w-full justify-between text-2xl font-bold"><span>{t("Total")}</span><span>{peso(o.total)}</span></div>
         {o.needsAck && (
           <div className="w-full rounded-xl bg-honey p-3 text-honeyink">
-            {o.allergies.length > 0 && <>{t("Allergies sent to the kitchen:")} <b>{o.allergies.map(ta).join(", ")}</b></>}
+            {(o.allergies ?? []).length > 0 && <>{t("Allergies sent to the kitchen:")} <b>{o.allergies.map(ta).join(", ")}</b></>}
             {o.allergyNote && <div>{t("Your note:")} <b>{o.allergyNote}</b></div>}
             <div className="mt-1 text-sm">{t("A cook confirms your allergies before your food is finished.")}</div>
           </div>
