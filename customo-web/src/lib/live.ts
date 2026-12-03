@@ -2,14 +2,10 @@
 import { useEffect, useState } from "react";
 import { HubConnection, HubConnectionBuilder, LogLevel } from "@microsoft/signalr";
 import { API } from "./api";
-import { staffToken } from "./staff";
 
 export function connectHub(): HubConnection {
-  // Staff screens send their token, so the API adds them to the group that receives order details.
-  // LogLevel.None: connection problems are shown in the UI, so the dev overlay stays quiet.
-  return new HubConnectionBuilder()
-    .withUrl(`${API}/hubs/orders`, { accessTokenFactory: () => staffToken() ?? "" })
-    .withAutomaticReconnect().configureLogging(LogLevel.None).build();
+  // LogLevel.None: connection problems are shown in the UI, so the dev overlay stays quiet
+  return new HubConnectionBuilder().withUrl(`${API}/hubs/orders`).withAutomaticReconnect().configureLogging(LogLevel.None).build();
 }
 
 /**

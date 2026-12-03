@@ -5,7 +5,3 @@ obj/
 node_modules/
 .next/
 .env*.local
-
-# Build output (dotnet publish)
-publish/
-publish.zip

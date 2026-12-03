@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { CircleCheck, X } from "lucide-react";
-import StaffGate, { StaffNav } from "@/components/StaffGate";
+import Link from "next/link";
+import { ChevronLeft, CircleCheck, X } from "lucide-react";
 import {
   ApiError, changeStock, fetchInventory, fetchMovements, Movement, saveStockSettings,
   StockItem, StockKind, stockStatus, StockStatus,
@@ -20,15 +20,11 @@ const FILTERS = [
   { id: "tracked", label: "Counted", test: (s: StockStatus) => s !== "untracked" },
   { id: "all", label: "All", test: () => true },
 ] as const;
-const REASON: Record<string, string> = { Sale: "Order", Restock: "Delivery", Waste: "Waste", Count: "Count", Return: "Cancelled order" };
+const REASON: Record<string, string> = { Sale: "Order", Restock: "Delivery", Waste: "Waste", Count: "Count" };
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0$/, ""));
 
-export default function InventoryPage() {
-  return <StaffGate><Inventory /></StaffGate>;
-}
-
-function Inventory() {
+export default function Inventory() {
   const { data: items, live, failed, reload } = useLive<StockItem[]>(fetchInventory, "MenuChanged", 20000);
   const { data: moves, reload: reloadMoves } = useLive<Movement[]>(fetchMovements, "MenuChanged", 20000);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("all");
@@ -45,8 +41,15 @@ function Inventory() {
 
   return (
     <main className="min-h-screen bg-[#1E1A16] p-6 text-[#F5EDE0] sm:p-8">
-      <StaffNav extra={<span className={`rounded-full px-4 py-2 font-bold ${live ? "bg-[#2F5D3A]" : "bg-[#7A2E1B]"}`}>{live ? "Live" : "Offline"}</span>} />
-      <h1 className="mb-6 font-display text-4xl font-bold">Inventory</h1>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <Link href="/kitchen" className="flex h-11 items-center gap-1 rounded-full bg-[#3A342D] px-4 font-bold">
+            <ChevronLeft aria-hidden="true" className="h-5 w-5" /> Kitchen
+          </Link>
+          <h1 className="font-display text-4xl font-bold">Inventory</h1>
+        </div>
+        <span className={`rounded-full px-4 py-2 font-bold ${live ? "bg-[#2F5D3A]" : "bg-[#7A2E1B]"}`}>{live ? "Live" : "Offline"}</span>
+      </div>
 
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat n={counts.out} label="Out of stock" tone={counts.out ? "bad" : ""} />
@@ -93,7 +96,7 @@ function Inventory() {
                 {i.lowAt !== null && i.stock !== null && <span className="ml-2 text-sm font-normal text-[#8F806C]">alert at {fmt(i.lowAt)}</span>}
               </div>
               <div className="text-sm text-[#C9BBA6]">
-                Used in: {i.usedIn.length ? i.usedIn.join(", ") : "no dishes"}{i.allergens.length > 0 && ` · ${i.allergens.length > 1 ? "allergens" : "allergen"}: ${i.allergens.join(", ")}`}
+                Used in: {i.usedIn.length ? i.usedIn.join(", ") : "no dishes"}{i.allergen && ` · allergen: ${i.allergen}`}
               </div>
             </button>
           );
