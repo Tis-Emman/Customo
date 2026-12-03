@@ -6,13 +6,18 @@ import type { Order, OrderType } from "./api";
 export type Line = { key: string; dish: Dish; qty: number; opts: Opt[]; removed: Ingredient[] };
 // ready = the saved session has been loaded from this browser (not saved itself)
 // note: allergies not on the list, or other dietary needs, typed by the customer
-type S = { mode: OrderType | null; table: number; tableToken: string | null; allergies: string[]; note: string; cart: Line[]; last: Order | null; ready: boolean };
+// placed: this party's orders (id + key) so the confirmation screen can follow them in the kitchen
+export type Placed = { id: number; key: string };
+type S = {
+  mode: OrderType | null; table: number; tableToken: string | null; allergies: string[]; note: string; cart: Line[];
+  last: Order | null; placed: Placed[]; ready: boolean;
+};
 type A =
   | { t: "mode"; m: OrderType | null } | { t: "table"; n: number; token: string } | { t: "clearTable" }
   | { t: "allergies"; a: string[] } | { t: "note"; v: string } | { t: "add"; l: Line } | { t: "remove"; key: string }
   | { t: "done"; order: Order } | { t: "reset" } | { t: "hydrate"; s: Partial<S> | null };
 
-const empty: S = { mode: null, table: 0, tableToken: null, allergies: [], note: "", cart: [], last: null, ready: false };
+const empty: S = { mode: null, table: 0, tableToken: null, allergies: [], note: "", cart: [], last: null, placed: [], ready: false };
 
 function reduce(s: S, a: A): S {
   switch (a.t) {
@@ -23,7 +28,10 @@ function reduce(s: S, a: A): S {
     case "note": return { ...s, note: a.v.slice(0, 200) };
     case "add": return { ...s, cart: [...s.cart, a.l] };
     case "remove": return { ...s, cart: s.cart.filter((l) => l.key !== a.key) };
-    case "done": return { ...s, cart: [], last: a.order };
+    case "done": return {
+      ...s, cart: [], last: a.order,
+      placed: a.order.key ? [...s.placed.filter((p) => p.id !== a.order.id), { id: a.order.id, key: a.order.key }].slice(-10) : s.placed,
+    };
     // New customer on this device: forget everything about the last one
     case "reset": return { ...empty, ready: true };
     case "hydrate": return { ...empty, ...a.s, ready: true };
@@ -45,22 +53,24 @@ export function fix(d: Dish, allergies: string[]): Ingredient[] | null {
   const bad = d.ingredients.filter((i) => matches(i.allergens, allergies).length);
   return bad.length > 0 && bad.every((i) => i.removable) ? bad : null;
 }
-export const peso = (n: number) => `₱${n}`;
+export const peso = (n: number) => `₱${Number.isInteger(n) ? n : n.toFixed(2)}`;
 // Why a cart line can't be sent any more (its dish or an ingredient sold out after it was added), or null
-export function lineIssue(l: Line, dishes: Dish[] | null): string | null {
-  const now = dishes?.find((x) => x.id === l.dish.id);
-  if (!now) return null;                       // menu not loaded yet: the API checks again on confirm
-  if (!now.available) return "Sold out. Please remove it.";
+export function lineIssue(l: Line, dishes: Dish[] | null, t: Tr = plain): string | null {
+  if (!dishes) return null;                    // menu not loaded yet: the API checks again on confirm
+  const now = dishes.find((x) => x.id === l.dish.id);
+  if (!now || !now.available) return t("Sold out. Please remove it.");   // gone = taken off the menu
   const gone = new Set(l.removed.map((r) => r.id));
   const out = [
     ...now.ingredients.filter((i) => !i.available && !gone.has(i.id)),
     ...now.options.filter((o) => !o.available && l.opts.some((p) => p.id === o.id)),
   ];
-  return out.length ? `${out.map((i) => i.name).join(", ")} sold out. Please remove and add it again.` : null;
+  return out.length ? t("{list} sold out. Please remove and add it again.", { list: out.map((i) => i.name).join(", ") }) : null;
 }
-// "Table 4" or "Take-out"
-export const where = (s: { mode: OrderType | null; table: number }) =>
-  s.mode === "TakeOut" ? "Take-out" : s.table ? `Table ${s.table}` : "No table";
+// "Table 4" or "Take-out" (pass the t() from useT() to translate it)
+type Tr = (s: string, vars?: Record<string, string | number>) => string;
+const plain: Tr = (s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k])) : s);
+export const where = (s: { mode: OrderType | null; table: number }, t: Tr = plain) =>
+  s.mode === "TakeOut" ? t("Take-out") : s.table ? t("Table {n}", { n: s.table }) : t("No table");
 // The customer can order once they chose take-out, or dine-in with a table
 export const canOrder = (s: S) => s.mode === "TakeOut" || (s.mode === "DineIn" && s.tableToken !== null);
 

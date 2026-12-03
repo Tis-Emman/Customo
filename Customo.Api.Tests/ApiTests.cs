@@ -171,6 +171,7 @@ public class ApiTests(ApiFactory api)
         var receipt = await paid.Body();
         Assert.Equal(60m, receipt.GetProperty("change").GetDecimal());
         Assert.Equal(1040m, receipt.GetProperty("bill").GetProperty("total").GetDecimal());
+        Assert.Equal("Senior", receipt.GetProperty("bill").GetProperty("discountType").GetString());
         Assert.Equal(2, receipt.GetProperty("lines").GetArrayLength());
 
         var again = await staff.PostAsJsonAsync("/api/billing/pay", new { orderIds = new[] { a, b }, method = "Card", guests = 1 });

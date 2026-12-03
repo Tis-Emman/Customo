@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { HubConnectionBuilder, LogLevel } from "@microsoft/signalr";
-import { API, fetchOrders, Order } from "./api";
+import { fetchOrders, Order } from "./api";
+import { connectHub } from "./live";
 
 // A short two-tone chime for a new order (a third, higher note when it has allergies).
 // Browsers only allow sound after someone has tapped the page once, so the first order may be silent.
@@ -40,15 +40,15 @@ export function useOrders() {
     const unlock = () => { audio ??= new AudioContext(); void audio.resume(); };
     window.addEventListener("pointerdown", unlock, { once: true });
 
-    // LogLevel.None: failures are shown by the Live/Offline pill, so the dev overlay stays quiet
-    const conn = new HubConnectionBuilder()
-      .withUrl(`${API}/hubs/orders`).withAutomaticReconnect().configureLogging(LogLevel.None).build();
+    const conn = connectHub();
 
     conn.on("OrderSubmitted", (o: Order) => {
       chime(o.needsAck);
       setOrders((prev) => (prev.some((x) => x.id === o.id) ? prev : [...prev, o]));
     });
+    conn.on("OrderUpdated", (o: Order) => setOrders((prev) => prev.map((x) => (x.id === o.id ? o : x))));
     conn.on("OrderCompleted", (id: number) => setOrders((prev) => prev.filter((x) => x.id !== id)));
+    conn.on("TableCalled", () => chime(false));
     conn.on("OrderAcknowledged", (id: number) => setOrders((prev) => prev.map((x) => (x.id === id ? { ...x, acked: true } : x))));
     conn.onreconnecting(() => setLive(false));
     conn.onreconnected(() => { setLive(true); load(); });
@@ -76,5 +76,6 @@ export function useOrders() {
 
   const dismiss = (id: number) => setOrders((prev) => prev.filter((x) => x.id !== id));
   const markAcked = (id: number) => setOrders((prev) => prev.map((x) => (x.id === id ? { ...x, acked: true } : x)));
-  return { orders, live, dismiss, markAcked };
+  const markStatus = (id: number, status: Order["status"]) => setOrders((prev) => prev.map((x) => (x.id === id ? { ...x, status } : x)));
+  return { orders, live, dismiss, markAcked, markStatus };
 }

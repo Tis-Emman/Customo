@@ -11,6 +11,9 @@ builder.Services.AddDbContext<CustomoDbContext>(o =>
     o.UseSqlServer(builder.Configuration.GetConnectionString("Default"),
         sql => sql.EnableRetryOnFailure()));
 
+// Enums go out as names ("Senior", not 1), the same as the rest of the API
+builder.Services.ConfigureHttpJsonOptions(o =>
+    o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<StaffAuth>();
 
