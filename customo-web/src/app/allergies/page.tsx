@@ -59,8 +59,20 @@ function AllergyPicker() {
           ? `Selected: ${s.allergies.join(", ")}`
           : "No allergies selected"}
       </p>
+      <label className="flex w-full flex-col gap-2 text-left">
+        <span className="font-bold">Other allergies or dietary needs <span className="font-normal text-mute">(optional)</span></span>
+        <textarea
+          value={s.note}
+          onChange={(e) => d({ t: "note", v: e.target.value })}
+          maxLength={200}
+          rows={2}
+          placeholder="For example: allergic to mushrooms, no pork, very mild please"
+          className="w-full resize-none rounded-2xl border-2 border-[#CDBFAE] bg-white p-4 text-lg"
+        />
+        <span className="text-sm text-mute">The kitchen sees this note and must confirm it before cooking.</span>
+      </label>
       <div className="flex flex-wrap justify-center gap-4">
-        {s.allergies.length === 0 ? (
+        {s.allergies.length === 0 && !s.note.trim() ? (
           <Link href="/menu" className="btn h-16 px-8 text-lg">
             I have no allergies
           </Link>

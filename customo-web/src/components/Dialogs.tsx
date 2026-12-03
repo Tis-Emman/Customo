@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { TriangleExclamationPoint, X } from "lucide-react";
 import type { Dish, Ingredient, Opt } from "@/lib/menu";
-import { conflicts, peso } from "@/lib/store";
+import { conflicts, matches, peso } from "@/lib/store";
 
 function Modal({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -42,18 +42,26 @@ type CustomizeProps = {
   onClose: () => void; onAdd: (opts: Opt[], qty: number, removed: Ingredient[]) => void;
 };
 export function Customize({ dish, allergies, initialRemoved, onClose, onAdd }: CustomizeProps) {
-  const [pick, setPick] = useState<Opt[]>(() => (["Size", "Swap"] as const).flatMap((t) => dish.options.filter((o) => o.type === t).slice(0, 1)));
+  // Start on the default size and swap (the first one that isn't sold out)
+  const [pick, setPick] = useState<Opt[]>(() => (["Size", "Swap"] as const).flatMap((t) => {
+    const of = dish.options.filter((o) => o.type === t);
+    const first = of.find((o) => o.available) ?? of[0];
+    return first ? [first] : [];
+  }));
   // Start with the allergy fixes plus anything sold out (removable ingredients only) already left out
   const [gone, setGone] = useState<Ingredient[]>(() =>
     [...initialRemoved, ...dish.ingredients.filter((i) => i.removable && !i.available && !initialRemoved.some((r) => r.id === i.id))]);
-  // Something ran out while this window was open and is still in the dish
-  const blocked = dish.ingredients.filter((i) => !i.available && !gone.some((g) => g.id === i.id));
+  // Something ran out while this window was open and is still in the dish (or is a picked option)
+  const blocked = [
+    ...dish.ingredients.filter((i) => !i.available && !gone.some((g) => g.id === i.id)),
+    ...dish.options.filter((o) => !o.available && pick.some((p) => p.id === o.id)).map((o) => ({ ...o, removable: true })),
+  ];
   const [qty, setQty] = useState(1);
   const toggle = (o: Opt) =>
     setPick((p) => o.type === "Extra" ? (p.includes(o) ? p.filter((x) => x !== o) : [...p, o]) : [...p.filter((x) => x.type !== o.type), o]);
   const toggleIng = (i: Ingredient) => setGone((g) => (g.some((x) => x.id === i.id) ? g.filter((x) => x.id !== i.id) : [...g, i]));
   const sum = (dish.price + pick.reduce((t, o) => t + o.delta, 0)) * qty;
-  const hit = conflicts(dish, allergies, gone);
+  const hit = conflicts(dish, allergies, gone, pick);
 
   return (
     <Modal label={dish.name}>
@@ -72,7 +80,7 @@ export function Customize({ dish, allergies, initialRemoved, onClose, onAdd }: C
           <div className="flex flex-wrap gap-2">
             {dish.ingredients.map((i) => {
               const off = gone.some((x) => x.id === i.id);
-              const flagged = !off && i.allergen !== null && allergies.includes(i.allergen);
+              const flagged = !off && matches(i.allergens, allergies).length > 0;
               const soldOut = !i.available;
               return (
                 <button key={i.id} disabled={!i.removable || (soldOut && off)} aria-pressed={!off} onClick={() => toggleIng(i)}
@@ -84,7 +92,7 @@ export function Customize({ dish, allergies, initialRemoved, onClose, onAdd }: C
               );
             })}
           </div>
-          {gone.some((i) => i.allergen) && <p className="mt-2 text-sm text-mute">For severe allergies, please also tell your server.</p>}
+          {gone.some((i) => i.allergens.length) && <p className="mt-2 text-sm text-mute">For severe allergies, please also tell your server.</p>}
         </div>
       )}
 
@@ -95,11 +103,22 @@ export function Customize({ dish, allergies, initialRemoved, onClose, onAdd }: C
           <div key={t}>
             <div className="mb-2 font-bold">{t === "Extra" ? "Extras" : t}</div>
             <div className="flex flex-wrap gap-2">
-              {opts.map((o) => (
-                <button key={o.id} aria-pressed={pick.includes(o)} onClick={() => toggle(o)} className={`btn h-12 ${pick.includes(o) ? "on !border-2" : ""}`}>
-                  {o.name}{o.delta ? ` +${peso(o.delta)}` : ""}
-                </button>
-              ))}
+              {opts.map((o) => {
+                const on = pick.includes(o);
+                const bad = matches(o.allergens, allergies);
+                return (
+                  <button key={o.id} aria-pressed={on} disabled={!o.available && !on} onClick={() => toggle(o)}
+                    className={`btn h-12 disabled:opacity-50 ${on ? "on !border-2" : ""} ${bad.length ? "!border-2 !border-honeyedge !bg-[#FFF7E0] text-honeyink" : ""}`}>
+                    {o.name}{o.delta ? ` +${peso(o.delta)}` : ""}
+                    {bad.length > 0 && (
+                      <span className="ml-1 inline-flex items-center gap-0.5 text-sm font-bold">
+                        <TriangleExclamationPoint aria-hidden="true" className="h-4 w-4" />{bad.join(", ").toLowerCase()}
+                      </span>
+                    )}
+                    {!o.available && " (sold out)"}
+                  </button>
+                );
+              })}
             </div>
           </div>
         );
@@ -115,7 +134,7 @@ export function Customize({ dish, allergies, initialRemoved, onClose, onAdd }: C
       {blocked.length > 0 && (
         <p role="alert" className="font-bold text-tomato">
           {blocked.every((i) => i.removable)
-            ? `${blocked.map((i) => i.name).join(", ")} just sold out. Tap to leave it out, then add.`
+            ? `${blocked.map((i) => i.name).join(", ")} just sold out. Tap it to leave it out, then add.`
             : `Sorry, ${dish.name} just sold out.`}
         </p>
       )}

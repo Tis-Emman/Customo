@@ -234,9 +234,6 @@ namespace Customo.Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int?>("AllergenId")
-                        .HasColumnType("int");
-
                     b.Property<bool>("IsAvailable")
                         .HasColumnType("bit");
 
@@ -259,8 +256,6 @@ namespace Customo.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AllergenId");
-
                     b.ToTable("Ingredients");
 
                     b.HasData(
@@ -274,7 +269,6 @@ namespace Customo.Api.Migrations
                         new
                         {
                             Id = 2,
-                            AllergenId = 6,
                             IsAvailable = true,
                             Name = "Soy sauce",
                             Unit = "portions"
@@ -310,7 +304,6 @@ namespace Customo.Api.Migrations
                         new
                         {
                             Id = 7,
-                            AllergenId = 5,
                             IsAvailable = true,
                             Name = "Canton noodles",
                             Unit = "portions"
@@ -318,7 +311,6 @@ namespace Customo.Api.Migrations
                         new
                         {
                             Id = 8,
-                            AllergenId = 8,
                             IsAvailable = true,
                             Name = "Shrimp",
                             Unit = "portions"
@@ -326,7 +318,6 @@ namespace Customo.Api.Migrations
                         new
                         {
                             Id = 9,
-                            AllergenId = 4,
                             IsAvailable = true,
                             Name = "Egg",
                             Unit = "portions"
@@ -355,7 +346,6 @@ namespace Customo.Api.Migrations
                         new
                         {
                             Id = 13,
-                            AllergenId = 1,
                             IsAvailable = true,
                             Name = "Peanut sauce",
                             Unit = "portions"
@@ -363,7 +353,6 @@ namespace Customo.Api.Migrations
                         new
                         {
                             Id = 14,
-                            AllergenId = 8,
                             IsAvailable = true,
                             Name = "Shrimp paste",
                             Unit = "portions"
@@ -427,7 +416,6 @@ namespace Customo.Api.Migrations
                         new
                         {
                             Id = 23,
-                            AllergenId = 7,
                             IsAvailable = true,
                             Name = "Fish sauce",
                             Unit = "portions"
@@ -456,7 +444,6 @@ namespace Customo.Api.Migrations
                         new
                         {
                             Id = 27,
-                            AllergenId = 5,
                             IsAvailable = true,
                             Name = "Lumpia wrapper",
                             Unit = "portions"
@@ -478,7 +465,6 @@ namespace Customo.Api.Migrations
                         new
                         {
                             Id = 30,
-                            AllergenId = 3,
                             IsAvailable = true,
                             Name = "Milk",
                             Unit = "portions"
@@ -500,7 +486,6 @@ namespace Customo.Api.Migrations
                         new
                         {
                             Id = 33,
-                            AllergenId = 1,
                             IsAvailable = true,
                             Name = "Peanut topping",
                             Unit = "portions"
@@ -508,7 +493,6 @@ namespace Customo.Api.Migrations
                         new
                         {
                             Id = 34,
-                            AllergenId = 3,
                             IsAvailable = true,
                             Name = "Condensed milk",
                             Unit = "portions"
@@ -516,7 +500,6 @@ namespace Customo.Api.Migrations
                         new
                         {
                             Id = 35,
-                            AllergenId = 4,
                             IsAvailable = true,
                             Name = "Egg yolks",
                             Unit = "portions"
@@ -576,6 +559,107 @@ namespace Customo.Api.Migrations
                             IsAvailable = true,
                             Name = "Pork leg",
                             Unit = "portions"
+                        },
+                        new
+                        {
+                            Id = 44,
+                            IsAvailable = true,
+                            Name = "Ice cream",
+                            Unit = "portions"
+                        },
+                        new
+                        {
+                            Id = 45,
+                            IsAvailable = true,
+                            Name = "Sweet chili sauce",
+                            Unit = "portions"
+                        });
+                });
+
+            modelBuilder.Entity("Customo.Data.IngredientAllergen", b =>
+                {
+                    b.Property<int>("IngredientId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("AllergenId")
+                        .HasColumnType("int");
+
+                    b.HasKey("IngredientId", "AllergenId");
+
+                    b.HasIndex("AllergenId");
+
+                    b.ToTable("IngredientAllergens", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            IngredientId = 2,
+                            AllergenId = 6
+                        },
+                        new
+                        {
+                            IngredientId = 2,
+                            AllergenId = 5
+                        },
+                        new
+                        {
+                            IngredientId = 7,
+                            AllergenId = 5
+                        },
+                        new
+                        {
+                            IngredientId = 8,
+                            AllergenId = 8
+                        },
+                        new
+                        {
+                            IngredientId = 9,
+                            AllergenId = 4
+                        },
+                        new
+                        {
+                            IngredientId = 13,
+                            AllergenId = 1
+                        },
+                        new
+                        {
+                            IngredientId = 14,
+                            AllergenId = 8
+                        },
+                        new
+                        {
+                            IngredientId = 23,
+                            AllergenId = 7
+                        },
+                        new
+                        {
+                            IngredientId = 27,
+                            AllergenId = 5
+                        },
+                        new
+                        {
+                            IngredientId = 30,
+                            AllergenId = 3
+                        },
+                        new
+                        {
+                            IngredientId = 33,
+                            AllergenId = 1
+                        },
+                        new
+                        {
+                            IngredientId = 34,
+                            AllergenId = 3
+                        },
+                        new
+                        {
+                            IngredientId = 35,
+                            AllergenId = 4
+                        },
+                        new
+                        {
+                            IngredientId = 44,
+                            AllergenId = 3
                         });
                 });
 
@@ -1291,6 +1375,129 @@ namespace Customo.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Customo.Data.MenuItemOptionIngredient", b =>
+                {
+                    b.Property<int>("OptionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IngredientId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.HasKey("OptionId", "IngredientId");
+
+                    b.HasIndex("IngredientId");
+
+                    b.ToTable("MenuItemOptionIngredients");
+
+                    b.HasData(
+                        new
+                        {
+                            OptionId = 1,
+                            IngredientId = 28,
+                            Quantity = 1m
+                        },
+                        new
+                        {
+                            OptionId = 2,
+                            IngredientId = 9,
+                            Quantity = 1m
+                        },
+                        new
+                        {
+                            OptionId = 3,
+                            IngredientId = 28,
+                            Quantity = 1m
+                        },
+                        new
+                        {
+                            OptionId = 4,
+                            IngredientId = 28,
+                            Quantity = 1m
+                        },
+                        new
+                        {
+                            OptionId = 4,
+                            IngredientId = 4,
+                            Quantity = 1m
+                        },
+                        new
+                        {
+                            OptionId = 5,
+                            IngredientId = 10,
+                            Quantity = 1m
+                        },
+                        new
+                        {
+                            OptionId = 5,
+                            IngredientId = 11,
+                            Quantity = 1m
+                        },
+                        new
+                        {
+                            OptionId = 6,
+                            IngredientId = 14,
+                            Quantity = 1m
+                        },
+                        new
+                        {
+                            OptionId = 7,
+                            IngredientId = 28,
+                            Quantity = 1m
+                        },
+                        new
+                        {
+                            OptionId = 8,
+                            IngredientId = 9,
+                            Quantity = 1m
+                        },
+                        new
+                        {
+                            OptionId = 9,
+                            IngredientId = 28,
+                            Quantity = 1m
+                        },
+                        new
+                        {
+                            OptionId = 10,
+                            IngredientId = 2,
+                            Quantity = 1m
+                        },
+                        new
+                        {
+                            OptionId = 10,
+                            IngredientId = 3,
+                            Quantity = 1m
+                        },
+                        new
+                        {
+                            OptionId = 11,
+                            IngredientId = 45,
+                            Quantity = 1m
+                        },
+                        new
+                        {
+                            OptionId = 12,
+                            IngredientId = 44,
+                            Quantity = 1m
+                        },
+                        new
+                        {
+                            OptionId = 13,
+                            IngredientId = 35,
+                            Quantity = 1m
+                        },
+                        new
+                        {
+                            OptionId = 13,
+                            IngredientId = 34,
+                            Quantity = 1m
+                        });
+                });
+
             modelBuilder.Entity("Customo.Data.Order", b =>
                 {
                     b.Property<int>("Id")
@@ -1298,6 +1505,13 @@ namespace Customo.Api.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("AllergyAckAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("AllergyNote")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("datetime2");
@@ -1442,13 +1656,19 @@ namespace Customo.Api.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Customo.Data.Ingredient", b =>
+            modelBuilder.Entity("Customo.Data.IngredientAllergen", b =>
                 {
-                    b.HasOne("Customo.Data.Allergen", "Allergen")
+                    b.HasOne("Customo.Data.Allergen", null)
                         .WithMany()
-                        .HasForeignKey("AllergenId");
+                        .HasForeignKey("AllergenId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
-                    b.Navigation("Allergen");
+                    b.HasOne("Customo.Data.Ingredient", null)
+                        .WithMany()
+                        .HasForeignKey("IngredientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Customo.Data.MenuItem", b =>
@@ -1490,6 +1710,25 @@ namespace Customo.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("MenuItem");
+                });
+
+            modelBuilder.Entity("Customo.Data.MenuItemOptionIngredient", b =>
+                {
+                    b.HasOne("Customo.Data.Ingredient", "Ingredient")
+                        .WithMany()
+                        .HasForeignKey("IngredientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Customo.Data.MenuItemOption", "Option")
+                        .WithMany("Ingredients")
+                        .HasForeignKey("OptionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Ingredient");
+
+                    b.Navigation("Option");
                 });
 
             modelBuilder.Entity("Customo.Data.OrderItem", b =>
@@ -1549,6 +1788,11 @@ namespace Customo.Api.Migrations
                     b.Navigation("Ingredients");
 
                     b.Navigation("Options");
+                });
+
+            modelBuilder.Entity("Customo.Data.MenuItemOption", b =>
+                {
+                    b.Navigation("Ingredients");
                 });
 
             modelBuilder.Entity("Customo.Data.Order", b =>

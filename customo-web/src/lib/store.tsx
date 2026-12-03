@@ -5,13 +5,14 @@ import type { Order, OrderType } from "./api";
 
 export type Line = { key: string; dish: Dish; qty: number; opts: Opt[]; removed: Ingredient[] };
 // ready = the saved session has been loaded from this browser (not saved itself)
-type S = { mode: OrderType | null; table: number; tableToken: string | null; allergies: string[]; cart: Line[]; last: Order | null; ready: boolean };
+// note: allergies not on the list, or other dietary needs, typed by the customer
+type S = { mode: OrderType | null; table: number; tableToken: string | null; allergies: string[]; note: string; cart: Line[]; last: Order | null; ready: boolean };
 type A =
   | { t: "mode"; m: OrderType | null } | { t: "table"; n: number; token: string } | { t: "clearTable" }
-  | { t: "allergies"; a: string[] } | { t: "add"; l: Line } | { t: "remove"; key: string }
+  | { t: "allergies"; a: string[] } | { t: "note"; v: string } | { t: "add"; l: Line } | { t: "remove"; key: string }
   | { t: "done"; order: Order } | { t: "reset" } | { t: "hydrate"; s: Partial<S> | null };
 
-const empty: S = { mode: null, table: 0, tableToken: null, allergies: [], cart: [], last: null, ready: false };
+const empty: S = { mode: null, table: 0, tableToken: null, allergies: [], note: "", cart: [], last: null, ready: false };
 
 function reduce(s: S, a: A): S {
   switch (a.t) {
@@ -19,6 +20,7 @@ function reduce(s: S, a: A): S {
     case "table": return { ...s, table: a.n, tableToken: a.token };
     case "clearTable": return { ...s, table: 0, tableToken: null };
     case "allergies": return { ...s, allergies: a.a };
+    case "note": return { ...s, note: a.v.slice(0, 200) };
     case "add": return { ...s, cart: [...s.cart, a.l] };
     case "remove": return { ...s, cart: s.cart.filter((l) => l.key !== a.key) };
     case "done": return { ...s, cart: [], last: a.order };
@@ -31,14 +33,16 @@ function reduce(s: S, a: A): S {
 
 export const unit = (l: Line) => l.dish.price + l.opts.reduce((t, o) => t + o.delta, 0);
 export const total = (c: Line[]) => c.reduce((t, l) => t + unit(l) * l.qty, 0);
-// Allergens the customer declared that are still in the dish after leaving out the removed ingredients
-export const conflicts = (d: Dish, allergies: string[], removed: Ingredient[] = []) => {
+// Allergens the customer declared that are still on the plate: the dish minus what was left out, plus what the options add
+export const conflicts = (d: Dish, allergies: string[], removed: Ingredient[] = [], opts: Opt[] = []) => {
   const gone = new Set(removed.map((r) => r.id));
-  return [...new Set(d.ingredients.filter((i) => !gone.has(i.id) && i.allergen && allergies.includes(i.allergen)).map((i) => i.allergen as string))];
+  const onPlate = [...d.ingredients.filter((i) => !gone.has(i.id)).flatMap((i) => i.allergens), ...opts.flatMap((o) => o.allergens)];
+  return [...new Set(onPlate.filter((a) => allergies.includes(a)))];
 };
+export const matches = (allergens: string[], allergies: string[]) => allergens.filter((a) => allergies.includes(a));
 // The ingredients to remove to make the dish safe, or null if any of them is required
 export function fix(d: Dish, allergies: string[]): Ingredient[] | null {
-  const bad = d.ingredients.filter((i) => i.allergen && allergies.includes(i.allergen));
+  const bad = d.ingredients.filter((i) => matches(i.allergens, allergies).length);
   return bad.length > 0 && bad.every((i) => i.removable) ? bad : null;
 }
 export const peso = (n: number) => `₱${n}`;
@@ -48,7 +52,10 @@ export function lineIssue(l: Line, dishes: Dish[] | null): string | null {
   if (!now) return null;                       // menu not loaded yet: the API checks again on confirm
   if (!now.available) return "Sold out. Please remove it.";
   const gone = new Set(l.removed.map((r) => r.id));
-  const out = now.ingredients.filter((i) => !i.available && !gone.has(i.id));
+  const out = [
+    ...now.ingredients.filter((i) => !i.available && !gone.has(i.id)),
+    ...now.options.filter((o) => !o.available && l.opts.some((p) => p.id === o.id)),
+  ];
   return out.length ? `${out.map((i) => i.name).join(", ")} sold out. Please remove and add it again.` : null;
 }
 // "Table 4" or "Take-out"

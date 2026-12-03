@@ -33,7 +33,13 @@ export default function Confirmed() {
           {o.items.map((i, k) => <li key={k} className="py-1"><b>{i.qty}× {i.name}</b>{i.removed.length > 0 && <span className="text-sm text-mute"> · no {i.removed.join(", no ").toLowerCase()}</span>}{i.opts.length > 0 && <span className="text-sm text-mute"> · {i.opts.join(", ")}</span>}</li>)}
         </ul>
         <div className="flex w-full justify-between text-2xl font-bold"><span>Total</span><span>{peso(o.total)}</span></div>
-        {o.allergies.length > 0 && <div className="w-full rounded-xl bg-honey p-3 text-honeyink">Allergies sent to the kitchen: <b>{o.allergies.join(", ")}</b></div>}
+        {o.needsAck && (
+          <div className="w-full rounded-xl bg-honey p-3 text-honeyink">
+            {o.allergies.length > 0 && <>Allergies sent to the kitchen: <b>{o.allergies.join(", ")}</b></>}
+            {o.allergyNote && <div>Your note: <b>{o.allergyNote}</b></div>}
+            <div className="mt-1 text-sm">A cook confirms your allergies before your food is finished.</div>
+          </div>
+        )}
         <Link href="/menu" className="btn btn-primary w-full">{takeOut ? "Order more (gets a new number)" : `Order more for Table ${o.table}`}</Link>
         <button className="btn h-14 w-full text-lg" onClick={startOver}>
           <ChevronLeft aria-hidden="true" className="mr-1 h-5 w-5" /> Back to start (new order)

@@ -4,9 +4,13 @@ export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5080";
 
 export type OrderType = "DineIn" | "TakeOut";
 export type OrderItem = { name: string; qty: number; opts: string[]; removed: string[]; conflict: boolean };
-export type Order = { id: number; type: OrderType; table: number | null; allergies: string[]; items: OrderItem[]; total: number; createdAt: number };
+// needsAck: has allergies or an allergy note, so a cook must acknowledge it before marking it done
+export type Order = {
+  id: number; type: OrderType; table: number | null; allergies: string[]; allergyNote: string | null;
+  needsAck: boolean; acked: boolean; items: OrderItem[]; total: number; createdAt: number;
+};
 export type NewOrder = {
-  type: OrderType; table: number | null; tableToken: string | null; allergies: string[];
+  type: OrderType; table: number | null; tableToken: string | null; allergies: string[]; allergyNote: string | null;
   items: { menuItemId: number; quantity: number; optionIds: number[]; removedIngredientIds: number[] }[];
 };
 
@@ -40,6 +44,7 @@ export const fetchOrders = () => get<Order[]>("/api/orders");
 
 export const postOrder = async (body: NewOrder): Promise<Order> => (await send("/api/orders", "POST", body)).json();
 export const completeOrder = async (id: number) => { await send(`/api/orders/${id}/complete`, "POST"); };
+export const ackOrder = async (id: number) => { await send(`/api/orders/${id}/ack`, "POST"); };
 
 // ---------- Tables ----------
 export type Table = { number: number; taken: boolean; mine: boolean; ordered: boolean };
@@ -65,7 +70,7 @@ export const releaseTable = (number: number) => fetch(`${API}/api/tables/${numbe
 // ---------- Inventory ----------
 export type StockItem = {
   id: number; name: string; unit: string; stock: number | null; lowAt: number | null;
-  available: boolean; allergen: string | null; usedIn: string[];
+  available: boolean; allergens: string[]; usedIn: string[];
 };
 export type Movement = { id: number; ingredient: string; unit: string; change: number; reason: string; orderId: number | null; note: string | null; at: number };
 export type StockKind = "restock" | "waste" | "count" | "untrack";

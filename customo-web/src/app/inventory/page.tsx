@@ -96,7 +96,7 @@ export default function Inventory() {
                 {i.lowAt !== null && i.stock !== null && <span className="ml-2 text-sm font-normal text-[#8F806C]">alert at {fmt(i.lowAt)}</span>}
               </div>
               <div className="text-sm text-[#C9BBA6]">
-                Used in: {i.usedIn.length ? i.usedIn.join(", ") : "no dishes"}{i.allergen && ` · allergen: ${i.allergen}`}
+                Used in: {i.usedIn.length ? i.usedIn.join(", ") : "no dishes"}{i.allergens.length > 0 && ` · ${i.allergens.length > 1 ? "allergens" : "allergen"}: ${i.allergens.join(", ")}`}
               </div>
             </button>
           );

@@ -41,8 +41,8 @@ public class Ingredient
 {
     public int Id { get; set; }
     public string Name { get; set; } = null!;
-    public int? AllergenId { get; set; }          // null when the ingredient has no common allergen
-    public Allergen? Allergen { get; set; }
+    // An ingredient can carry several allergens (soy sauce = soy + wheat); empty when it has none
+    public List<Allergen> Allergens { get; set; } = new();
 
     // ----- Inventory -----
     public string Unit { get; set; } = "portions";
@@ -84,6 +84,26 @@ public class MenuItemOption
     public OptionType Type { get; set; }          // Size, Extra, or Swap
     public string Name { get; set; } = null!;
     public decimal PriceDelta { get; set; }       // 0 for the default ("Regular", "Steamed rice")
+
+    // What the option adds to the plate: its allergens are checked and its stock is used, like the dish's own
+    public List<MenuItemOptionIngredient> Ingredients { get; set; } = new();
+}
+
+// Link: an ingredient (and how much of it) that picking an option adds to the dish
+public class MenuItemOptionIngredient
+{
+    public int OptionId { get; set; }
+    public MenuItemOption Option { get; set; } = null!;
+    public int IngredientId { get; set; }
+    public Ingredient Ingredient { get; set; } = null!;
+    public decimal Quantity { get; set; } = 1;
+}
+
+// Link: which allergens an ingredient contains
+public class IngredientAllergen
+{
+    public int IngredientId { get; set; }
+    public int AllergenId { get; set; }
 }
 
 // ---------- Order side (created when the customer submits) ----------
@@ -97,6 +117,10 @@ public class Order
     public DateTime? CompletedAt { get; set; }    // null = still active on the kitchen screen
 
     public List<Allergen> Allergies { get; set; } = new();   // customer's declared allergies
+    public string? AllergyNote { get; set; }      // free text: allergies not on the list, dietary needs
+    // Set when the kitchen tapped "acknowledge" on the allergy banner; required before the order can be done
+    public DateTime? AllergyAckAt { get; set; }
+    public bool NeedsAllergyAck => Allergies.Count > 0 || !string.IsNullOrWhiteSpace(AllergyNote);
     public List<OrderItem> Items { get; set; } = new();
 }
 
@@ -149,6 +173,7 @@ public class CustomoDbContext : DbContext
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<OrderItemOption> OrderItemOptions => Set<OrderItemOption>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+    public DbSet<MenuItemOptionIngredient> MenuItemOptionIngredients => Set<MenuItemOptionIngredient>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -177,7 +202,21 @@ public class CustomoDbContext : DbContext
 
         // Dish <-> Ingredient link table (composite key)
         b.Entity<MenuItemIngredient>().HasKey(x => new { x.MenuItemId, x.IngredientId });
-        b.Entity<Ingredient>().HasOne(i => i.Allergen).WithMany().HasForeignKey(i => i.AllergenId);
+
+        // Option <-> Ingredient link table
+        b.Entity<MenuItemOptionIngredient>().HasKey(x => new { x.OptionId, x.IngredientId });
+        b.Entity<MenuItemOptionIngredient>().Property(x => x.Quantity).HasPrecision(10, 2);
+        b.Entity<MenuItemOptionIngredient>().HasOne(x => x.Option).WithMany(o => o.Ingredients).HasForeignKey(x => x.OptionId);
+
+        // Ingredient <-> Allergen join table
+        b.Entity<Ingredient>().HasMany(i => i.Allergens).WithMany()
+            .UsingEntity<IngredientAllergen>(
+                r => r.HasOne<Allergen>().WithMany().HasForeignKey(x => x.AllergenId),
+                l => l.HasOne<Ingredient>().WithMany().HasForeignKey(x => x.IngredientId),
+                j => { j.HasKey(x => new { x.IngredientId, x.AllergenId }); j.ToTable("IngredientAllergens"); j.HasData(IngredientAllergens); });
+
+        b.Entity<Order>().Property(x => x.AllergyNote).HasMaxLength(200);
+        b.Entity<Order>().Ignore(x => x.NeedsAllergyAck);
 
         // Order <-> Allergen join table
         b.Entity<Order>()
@@ -208,8 +247,38 @@ public class CustomoDbContext : DbContext
 
     // ---------- Seed menu (12 sample dishes) ----------
     // Allergen ids: 1 Peanuts, 2 Tree nuts, 3 Milk, 4 Egg, 5 Wheat, 6 Soy, 7 Fish, 8 Shrimp, 9 Shellfish, 10 Sesame
-    private static Ingredient Ing(int id, string name, int? allergenId = null) =>
-        new() { Id = id, Name = name, AllergenId = allergenId };
+    // (Id, Name, Allergen ids)
+    private static readonly (int Id, string Name, int[] Allergens)[] SeedIngredients =
+    {
+        (1, "Chicken", []), (2, "Soy sauce", [6, 5]), (3, "Vinegar", []), (4, "Garlic", []), (5, "Bay leaf", []),
+        (6, "Black pepper", []), (7, "Canton noodles", [5]), (8, "Shrimp", [8]), (9, "Egg", [4]),
+        (10, "Cabbage", []), (11, "Carrots", []), (12, "Beef", []), (13, "Peanut sauce", [1]),
+        (14, "Shrimp paste", [8]), (15, "Eggplant", []), (16, "String beans", []), (17, "Bok choy", []),
+        (18, "Pork", []), (19, "Onions", []), (20, "Chili", []), (21, "Calamansi", []),
+        (22, "Tamarind broth", []), (23, "Fish sauce", [7]), (24, "Radish", []), (25, "Kangkong", []),
+        (26, "Tomato", []), (27, "Lumpia wrapper", [5]), (28, "Rice", []), (29, "Shaved ice", []),
+        (30, "Milk", [3]), (31, "Sweet beans", []), (32, "Banana", []), (33, "Peanut topping", [1]),
+        (34, "Condensed milk", [3]), (35, "Egg yolks", [4]), (36, "Caramel", []), (37, "Tea", []),
+        (38, "Sugar syrup", []), (39, "Ice", []), (40, "Lemon", []), (41, "Mango", []), (42, "Sugar", []),
+        (43, "Pork leg", []), (44, "Ice cream", [3]), (45, "Sweet chili sauce", []),
+    };
+
+    private static readonly IngredientAllergen[] IngredientAllergens = SeedIngredients
+        .SelectMany(i => i.Allergens.Select(a => new IngredientAllergen { IngredientId = i.Id, AllergenId = a })).ToArray();
+
+    // (Option, Ingredient): what each option adds to the plate. Sizes add nothing new.
+    private static readonly (int Opt, int Ing)[] OptionIngredients =
+    {
+        (1, 28), (2, 9), (3, 28), (4, 28), (4, 4),   // Adobo: extra rice, egg, steamed rice, garlic rice
+        (5, 10), (5, 11),                            // Pancit: extra veggies
+        (6, 14),                                     // Kare-Kare: extra bagoong (shrimp)
+        (7, 28), (8, 9),                             // Sisig: extra rice, egg
+        (9, 28),                                     // Sinigang: extra rice
+        (10, 2), (10, 3),                            // Crispy Pata: extra soy-vinegar dip
+        (11, 45),                                    // Lumpia: sweet chili
+        (12, 44),                                    // Halo-Halo: ice cream
+        (13, 35), (13, 34),                          // Halo-Halo: leche flan
+    };
 
     // (Dish, Ingredient, Removable): false = the customer cannot leave it out
     private static readonly (int Item, int Ing, bool Removable)[] DishIngredients =
@@ -250,18 +319,9 @@ public class CustomoDbContext : DbContext
             new MenuItem { Id = 11, CategoryId = 4, Name = "Iced Tea", Price = 60 },
             new MenuItem { Id = 12, CategoryId = 4, Name = "Mango Shake", Price = 90 });
 
-        b.Entity<Ingredient>().HasData(
-            Ing(1, "Chicken"), Ing(2, "Soy sauce", 6), Ing(3, "Vinegar"), Ing(4, "Garlic"), Ing(5, "Bay leaf"),
-            Ing(6, "Black pepper"), Ing(7, "Canton noodles", 5), Ing(8, "Shrimp", 8), Ing(9, "Egg", 4),
-            Ing(10, "Cabbage"), Ing(11, "Carrots"), Ing(12, "Beef"), Ing(13, "Peanut sauce", 1),
-            Ing(14, "Shrimp paste", 8), Ing(15, "Eggplant"), Ing(16, "String beans"), Ing(17, "Bok choy"),
-            Ing(18, "Pork"), Ing(19, "Onions"), Ing(20, "Chili"), Ing(21, "Calamansi"),
-            Ing(22, "Tamarind broth"), Ing(23, "Fish sauce", 7), Ing(24, "Radish"), Ing(25, "Kangkong"),
-            Ing(26, "Tomato"), Ing(27, "Lumpia wrapper", 5), Ing(28, "Rice"), Ing(29, "Shaved ice"),
-            Ing(30, "Milk", 3), Ing(31, "Sweet beans"), Ing(32, "Banana"), Ing(33, "Peanut topping", 1),
-            Ing(34, "Condensed milk", 3), Ing(35, "Egg yolks", 4), Ing(36, "Caramel"), Ing(37, "Tea"),
-            Ing(38, "Sugar syrup"), Ing(39, "Ice"), Ing(40, "Lemon"), Ing(41, "Mango"), Ing(42, "Sugar"),
-            Ing(43, "Pork leg"));
+        b.Entity<Ingredient>().HasData(SeedIngredients.Select(i => new Ingredient { Id = i.Id, Name = i.Name }));
+        b.Entity<MenuItemOptionIngredient>().HasData(
+            OptionIngredients.Select(l => new MenuItemOptionIngredient { OptionId = l.Opt, IngredientId = l.Ing }));
 
         b.Entity<MenuItemIngredient>().HasData(
             DishIngredients.Select(l => new MenuItemIngredient { MenuItemId = l.Item, IngredientId = l.Ing, IsRemovable = l.Removable }));

@@ -1,14 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { X } from "lucide-react";
-import { completeOrder, fetchInventory, releaseTable, StockItem, stockStatus } from "@/lib/api";
+import { Check, X } from "lucide-react";
+import { ackOrder, completeOrder, fetchInventory, releaseTable, StockItem, stockStatus } from "@/lib/api";
 import { useLive } from "@/lib/live";
 import { useTables } from "@/lib/tables";
 import { useOrders } from "@/lib/orders";
 
 export default function Kitchen() {
-  const { orders, live, dismiss } = useOrders();
+  const { orders, live, dismiss, markAcked } = useOrders();
   const { tables } = useTables(null);
   const occupied = tables.filter((t) => t.taken);
   const { data: stock } = useLive<StockItem[]>(fetchInventory, "MenuChanged", 30000);
@@ -16,7 +16,20 @@ export default function Kitchen() {
   const takeOuts = orders.filter((o) => o.type === "TakeOut").length;
   const [arm, setArm] = useState<number | null>(null); // order waiting for a second tap
   const [failed, setFailed] = useState(false);
-  const flagged = orders.filter((o) => o.allergies.length).length;
+  const flagged = orders.filter((o) => o.needsAck).length;
+  const unread = orders.filter((o) => o.needsAck && !o.acked).length;
+  const [failMsg, setFailMsg] = useState("Could not mark the order as done. Check the connection and try again.");
+
+  const acknowledge = async (id: number) => {
+    setFailed(false);
+    try {
+      await ackOrder(id);
+      markAcked(id);
+    } catch {
+      setFailMsg("Could not acknowledge the allergy. Check the connection and try again.");
+      setFailed(true);
+    }
+  };
   const [freeing, setFreeing] = useState<number | null>(null); // table waiting for confirmation
   const pending =
     freeing === null ? 0 : orders.filter((o) => o.table === freeing).length;
@@ -61,6 +74,7 @@ export default function Kitchen() {
       await completeOrder(id);
       dismiss(id);
     } catch {
+      setFailMsg("Could not mark the order as done. Check the connection and try again.");
       setFailed(true);
     }
   };
@@ -73,6 +87,11 @@ export default function Kitchen() {
           <span className="text-lg text-[#C9BBA6]">
             {orders.length} active orders · {takeOuts} take-out · {flagged} with allergy flags
           </span>
+          {unread > 0 && (
+            <span className="animate-pulse rounded-full bg-[#FBBF24] px-4 py-2 font-bold text-[#2B1600]">
+              {unread} allergy {unread === 1 ? "order" : "orders"} to acknowledge
+            </span>
+          )}
           <Link
             href="/inventory"
             className={`flex h-11 items-center gap-2 rounded-full px-4 font-bold ${alerts ? "bg-[#FBBF24] text-[#2B1600]" : "bg-[#3A342D]"}`}
@@ -107,7 +126,7 @@ export default function Kitchen() {
       </p>
       {failed && (
         <p role="alert" className="mb-4 rounded-xl bg-[#7A2E1B] p-3 font-bold">
-          Could not mark the order as done. Check the connection and try again.
+          {failMsg}
         </p>
       )}
       {orders.length === 0 && (
@@ -121,7 +140,7 @@ export default function Kitchen() {
         {orders.map((o) => (
           <article
             key={o.id}
-            className={`flex flex-col gap-3 rounded-2xl bg-[#2B2621] p-5 ${o.allergies.length ? "border-[3px] border-[#FBBF24]" : "border-[3px] border-transparent"}`}
+            className={`flex flex-col gap-3 rounded-2xl bg-[#2B2621] p-5 ${o.needsAck ? "border-[3px] border-[#FBBF24]" : "border-[3px] border-transparent"} ${o.needsAck && !o.acked ? "ring-4 ring-[#FBBF24]/40" : ""}`}
           >
             <div className="flex items-baseline justify-between">
               {o.type === "TakeOut" ? (
@@ -145,14 +164,31 @@ export default function Kitchen() {
                 minute: "2-digit",
               })}
             </div>
-            {o.allergies.length ? (
-              <div className="rounded-xl bg-[#FBBF24] p-3 text-[#2B1600]">
+            {o.needsAck ? (
+              <div className="flex flex-col gap-2 rounded-xl bg-[#FBBF24] p-3 text-[#2B1600]">
                 <div className="text-sm font-bold">
                   ALLERGY - CHECK BEFORE COOKING
                 </div>
-                <div className="text-2xl font-bold">
-                  {o.allergies.join(" · ")}
-                </div>
+                {o.allergies.length > 0 && (
+                  <div className="text-2xl font-bold">
+                    {o.allergies.join(" · ")}
+                  </div>
+                )}
+                {o.allergyNote && (
+                  <div className="rounded-lg bg-[#FFF3C4] p-2 text-lg font-bold">
+                    Note: {o.allergyNote}
+                  </div>
+                )}
+                {o.acked ? (
+                  <div className="flex items-center gap-1 text-sm font-bold"><Check aria-hidden="true" className="h-4 w-4" strokeWidth={3} /> Acknowledged</div>
+                ) : (
+                  <button
+                    onClick={() => acknowledge(o.id)}
+                    className="h-12 cursor-pointer rounded-lg bg-[#2B1600] text-lg font-bold text-[#FBBF24]"
+                  >
+                    I read the allergy - acknowledge
+                  </button>
+                )}
               </div>
             ) : (
               <div className="rounded-xl bg-[#3A342D] p-3 text-[#C9BBA6]">
@@ -183,9 +219,10 @@ export default function Kitchen() {
             ))}
             <button
               onClick={() => finish(o.id)}
-              className={`mt-auto h-14 cursor-pointer rounded-xl text-lg font-bold ${arm === o.id ? "bg-[#FBBF24] text-[#2B1600]" : "bg-[#2F5D3A] text-white"}`}
+              disabled={o.needsAck && !o.acked}
+              className={`mt-auto h-14 cursor-pointer rounded-xl text-lg font-bold disabled:cursor-not-allowed disabled:bg-[#3A342D] disabled:text-[#8F806C] ${arm === o.id ? "bg-[#FBBF24] text-[#2B1600]" : "bg-[#2F5D3A] text-white"}`}
             >
-              {arm === o.id ? "Tap again to confirm" : "Done"}
+              {o.needsAck && !o.acked ? "Acknowledge the allergy first" : arm === o.id ? "Tap again to confirm" : "Done"}
             </button>
           </article>
         ))}

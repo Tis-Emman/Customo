@@ -16,7 +16,7 @@ function Review() {
   const { s, d } = useStore();
   const router = useRouter();
   const { data: dishes, reload } = useLive<Dish[]>(fetchMenu, "MenuChanged", 30000);
-  const flagged = s.cart.filter((l) => conflicts(l.dish, s.allergies, l.removed).length).length;
+  const flagged = s.cart.filter((l) => conflicts(l.dish, s.allergies, l.removed, l.opts).length).length;
   const issues = s.cart.filter((l) => lineIssue(l, dishes)).length;
 
   const [busy, setBusy] = useState(false);
@@ -30,6 +30,7 @@ function Review() {
       const order = await postOrder({
         type: takeOut ? "TakeOut" : "DineIn",
         table: takeOut ? null : s.table, tableToken: takeOut ? null : s.tableToken, allergies: s.allergies,
+        allergyNote: s.note.trim() || null,
         items: s.cart.map((l) => ({ menuItemId: l.dish.id, quantity: l.qty, optionIds: l.opts.map((o) => o.id), removedIngredientIds: l.removed.map((i) => i.id) })),
       });
       d({ t: "done", order });
@@ -55,7 +56,7 @@ function Review() {
         <section className="flex flex-col gap-3">
           {s.cart.length === 0 && <p className="text-mute">Your order is empty. <Link href="/menu" className="font-bold text-tomato underline">Back to the menu</Link></p>}
           {s.cart.map((l) => {
-            const hit = conflicts(l.dish, s.allergies, l.removed);
+            const hit = conflicts(l.dish, s.allergies, l.removed, l.opts);
             const issue = lineIssue(l, dishes);
             return (
               <div key={l.key} className={`flex justify-between gap-4 rounded-2xl p-4 ${issue ? "border-2 border-tomato bg-[#FFF1EC]" : hit.length ? "border-2 border-honeyedge bg-[#FFF7E0]" : "border border-line bg-white"}`}>
@@ -78,6 +79,7 @@ function Review() {
           <div>
             <div className="text-sm text-mute">My allergies</div>
             <div className="flex items-center justify-between"><b>{s.allergies.join(", ") || "None"}</b><Link href="/allergies" className="btn">Change</Link></div>
+            {s.note.trim() && <p className="mt-1 text-sm"><span className="text-mute">Note for the kitchen:</span> {s.note.trim()}</p>}
           </div>
           {flagged > 0 && <div className="rounded-xl bg-honey p-3 font-bold text-honeyink">{flagged} {flagged > 1 ? "items match" : "item matches"} your allergies. Please check before confirming.</div>}
           <div className="flex items-baseline justify-between border-t border-line pt-3"><span className="text-mute">Total</span><span className="font-display text-4xl font-bold">{peso(total(s.cart))}</span></div>

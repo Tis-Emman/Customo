@@ -3,7 +3,30 @@ import { useEffect, useState } from "react";
 import { HubConnectionBuilder, LogLevel } from "@microsoft/signalr";
 import { API, fetchOrders, Order } from "./api";
 
-// Loads recent orders, then listens for the SignalR "OrderSubmitted" event from the C# API.
+// A short two-tone chime for a new order (a third, higher note when it has allergies).
+// Browsers only allow sound after someone has tapped the page once, so the first order may be silent.
+let audio: AudioContext | null = null;
+function chime(allergy: boolean) {
+  try {
+    audio ??= new AudioContext();
+    if (audio.state === "suspended") void audio.resume();
+    const notes = allergy ? [660, 880, 1320] : [660, 880];
+    notes.forEach((f, i) => {
+      const t = audio!.currentTime + i * 0.18;
+      const osc = audio!.createOscillator();
+      const gain = audio!.createGain();
+      osc.frequency.value = f;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.3, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      osc.connect(gain).connect(audio!.destination);
+      osc.start(t);
+      osc.stop(t + 0.17);
+    });
+  } catch { /* no audio on this device */ }
+}
+
+// Loads recent orders, then listens for the SignalR events from the C# API.
 export function useOrders() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [live, setLive] = useState(false);
@@ -13,12 +36,20 @@ export function useOrders() {
     let timer: ReturnType<typeof setTimeout>;
     const load = () => fetchOrders().then((o) => { if (!dead) setOrders(o); }).catch(() => {});
 
+    // Unlock sound on the first tap anywhere on the kitchen screen
+    const unlock = () => { audio ??= new AudioContext(); void audio.resume(); };
+    window.addEventListener("pointerdown", unlock, { once: true });
+
     // LogLevel.None: failures are shown by the Live/Offline pill, so the dev overlay stays quiet
     const conn = new HubConnectionBuilder()
       .withUrl(`${API}/hubs/orders`).withAutomaticReconnect().configureLogging(LogLevel.None).build();
 
-    conn.on("OrderSubmitted", (o: Order) => setOrders((prev) => (prev.some((x) => x.id === o.id) ? prev : [...prev, o])));
+    conn.on("OrderSubmitted", (o: Order) => {
+      chime(o.needsAck);
+      setOrders((prev) => (prev.some((x) => x.id === o.id) ? prev : [...prev, o]));
+    });
     conn.on("OrderCompleted", (id: number) => setOrders((prev) => prev.filter((x) => x.id !== id)));
+    conn.on("OrderAcknowledged", (id: number) => setOrders((prev) => prev.map((x) => (x.id === id ? { ...x, acked: true } : x))));
     conn.onreconnecting(() => setLive(false));
     conn.onreconnected(() => { setLive(true); load(); });
     conn.onclose(() => setLive(false));
@@ -38,10 +69,12 @@ export function useOrders() {
     return () => {
       dead = true; clearTimeout(timer); clearInterval(poll);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pointerdown", unlock);
       conn.stop();
     };
   }, []);
 
   const dismiss = (id: number) => setOrders((prev) => prev.filter((x) => x.id !== id));
-  return { orders, live, dismiss };
+  const markAcked = (id: number) => setOrders((prev) => prev.map((x) => (x.id === id ? { ...x, acked: true } : x)));
+  return { orders, live, dismiss, markAcked };
 }

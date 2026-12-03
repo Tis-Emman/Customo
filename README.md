@@ -108,7 +108,16 @@ The kitchen page shows a green **Live** badge when it is connected to the API.
 3. Tap **Kare-Kare**. A warning appears because it contains peanuts and shrimp.
 4. Choose **Add anyway**, or pick another dish and customize it (size, extras, swaps).
 5. Tap **Review order**, check the total, and tap **Confirm order**.
-6. Watch the kitchen window. The ticket appears instantly, with the allergy banner and a "matches allergy" tag on the flagged dish.
+6. Watch the kitchen window. The ticket appears instantly with a chime, the allergy banner, and a "matches allergy" tag on the flagged dish.
+7. The **Done** button stays locked until a cook taps **I read the allergy - acknowledge** on the banner.
+
+## Allergy safety
+
+- An ingredient can carry several allergens (soy sauce counts as Soy and Wheat).
+- Extras, sizes and swaps are linked to the ingredients they add, so an "Egg" extra warns an egg-allergic customer and flags the kitchen ticket, and extras use up stock like the dish itself.
+- Customers can type allergies that are not on the list (up to 200 characters). The note is shown on the kitchen ticket.
+- Any order with an allergy or a note must be acknowledged on the kitchen screen before it can be marked done. The API enforces this too.
+- The kitchen screen plays a chime for new orders (three notes for allergy orders). Browsers allow sound only after the screen has been tapped once.
 
 ## Clearing test orders before a presentation
 
@@ -141,4 +150,4 @@ This removes all orders and makes the next order number #1. The menu is not affe
 
 - The menu is preloaded in `Customo.Api/Data/CustomoData.cs`. There is no admin page in this version.
 - Prices are always calculated by the API, never trusted from the browser.
-- Payments, inventory, multi-branch syncing, and staff login are not part of this version.
+- Inventory, take-out orders, and table holds are included. Payments, multi-branch syncing, and staff login are not part of this version.

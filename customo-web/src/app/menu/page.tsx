@@ -38,7 +38,8 @@ function Menu() {
           </div>
           <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-white p-4">
             <span className="text-sm text-mute">My allergies</span>
-            {s.allergies.length ? s.allergies.map((a) => <span key={a} className="rounded-full bg-honey px-4 py-2 font-bold text-honeyink">{a}</span>) : <span>None</span>}
+            {s.allergies.length ? s.allergies.map((a) => <span key={a} className="rounded-full bg-honey px-4 py-2 font-bold text-honeyink">{a}</span>) : !s.note.trim() && <span>None</span>}
+            {s.note.trim() && <span className="max-w-xs truncate rounded-full border-2 border-honeyedge px-4 py-1.5 text-sm text-honeyink" title={s.note}>Note: {s.note.trim()}</span>}
             <Link href="/allergies" className="btn ml-auto">Change</Link>
           </div>
           {failed && !dishes && <p role="alert" className="rounded-2xl bg-honey p-4 font-bold text-honeyink">We can&apos;t reach the menu. Make sure the API is running. <button className="btn ml-2" onClick={reload}>Try again</button></p>}
