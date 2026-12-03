@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { fetchOrders, Order } from "./api";
+import { fetchOrders, normalizeOrder, Order } from "./api";
 import { connectHub } from "./live";
 
 // A short two-tone chime for a new order (a third, higher note when it has allergies).
@@ -42,11 +42,12 @@ export function useOrders() {
 
     const conn = connectHub();
 
-    conn.on("OrderSubmitted", (o: Order) => {
+    conn.on("OrderSubmitted", (raw: Order) => {
+      const o = normalizeOrder(raw);
       chime(o.needsAck);
       setOrders((prev) => (prev.some((x) => x.id === o.id) ? prev : [...prev, o]));
     });
-    conn.on("OrderUpdated", (o: Order) => setOrders((prev) => prev.map((x) => (x.id === o.id ? o : x))));
+    conn.on("OrderUpdated", (o: Order) => setOrders((prev) => prev.map((x) => (x.id === o.id ? normalizeOrder(o) : x))));
     conn.on("OrderCompleted", (id: number) => setOrders((prev) => prev.filter((x) => x.id !== id)));
     conn.on("TableCalled", () => chime(false));
     conn.on("OrderAcknowledged", (id: number) => setOrders((prev) => prev.map((x) => (x.id === id ? { ...x, acked: true } : x))));

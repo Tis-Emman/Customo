@@ -63,7 +63,17 @@ async function send(path: string, method: string, body?: unknown): Promise<Respo
 const json = async <T>(r: Promise<Response>): Promise<T> => (await r).json();
 
 // ---------- Staff ----------
-export const staffLogin = (pin: string) => json<{ token: string; expiresAt: number }>(send("/api/staff/login", "POST", { pin }));
+// The API checks the PIN. An older API has no staff login at all; then the PIN is checked here
+// (NEXT_PUBLIC_STAFF_PIN, default 1234) until the API is updated.
+const FALLBACK_PIN = process.env.NEXT_PUBLIC_STAFF_PIN || "1234";
+export const staffLogin = async (pin: string): Promise<{ token: string; expiresAt: number }> => {
+  try { return await json<{ token: string; expiresAt: number }>(send("/api/staff/login", "POST", { pin })); }
+  catch (e) {
+    if (!(e instanceof ApiError && (e.status === 404 || e.status === 405))) throw e;
+    if (pin !== FALLBACK_PIN) throw new ApiError(401, "Wrong PIN");
+    return { token: "local", expiresAt: Date.now() + 12 * 3600 * 1000 };
+  }
+};
 
 // ---------- Menu ----------
 // Fills in fields an older API version leaves out (one "allergen" per ingredient, options without allergens),
@@ -86,12 +96,40 @@ export const fetchAllergens = () => get<string[]>("/api/allergens");
 export const fetchCategories = () => get<string[]>("/api/categories");
 
 // ---------- Orders ----------
-export const fetchOrders = () => get<Order[]>("/api/orders");
+// An older API only knows "open" and "done" orders, with no acknowledge step. Then this screen keeps
+// Cooking/Ready and acknowledged in memory, and "Served" calls the old /complete.
+const oldStatus = new Map<number, OrderStatus>();
+const oldAcked = new Set<number>();
+const isMissing = (e: unknown) => e instanceof ApiError && (e.status === 404 || e.status === 405);
+export const normalizeOrder = (o: Partial<Order> & { id: number }): Order => ({
+  ...o,
+  id: o.id, type: o.type ?? "DineIn", table: o.table ?? null, total: o.total ?? 0, createdAt: o.createdAt ?? Date.now(),
+  allergies: o.allergies ?? [], allergyNote: o.allergyNote ?? null,
+  // Older API: any order with allergies still gets the banner and must be acknowledged on this screen
+  needsAck: o.needsAck ?? (o.allergies?.length ?? 0) > 0, acked: o.acked ?? oldAcked.has(o.id),
+  status: o.status ?? oldStatus.get(o.id) ?? "New", paid: o.paid ?? false, cancelReason: o.cancelReason ?? null,
+  items: (o.items ?? []).map((i) => ({ ...i, opts: i.opts ?? [], removed: i.removed ?? [], unitPrice: i.unitPrice ?? 0 })),
+});
+export const fetchOrders = async () => (await get<Order[]>("/api/orders")).map(normalizeOrder);
 export const postOrder = (body: NewOrder) => json<Order>(send("/api/orders", "POST", body));
-export const setOrderStatus = async (id: number, status: "Preparing" | "Ready" | "Served") => { await send(`/api/orders/${id}/status`, "POST", { status }); };
-export const ackOrder = async (id: number) => { await send(`/api/orders/${id}/ack`, "POST"); };
+export const setOrderStatus = async (id: number, status: "Preparing" | "Ready" | "Served") => {
+  try { await send(`/api/orders/${id}/status`, "POST", { status }); }
+  catch (e) {
+    if (!isMissing(e)) throw e;
+    if (status === "Served") { await send(`/api/orders/${id}/complete`, "POST"); oldStatus.delete(id); }
+    else oldStatus.set(id, status);
+  }
+};
+export const ackOrder = async (id: number) => {
+  try { await send(`/api/orders/${id}/ack`, "POST"); }
+  catch (e) { if (!isMissing(e)) throw e; oldAcked.add(id); }
+};
 export const cancelOrder = async (id: number, opts: { key?: string | null; reason?: string }) => {
-  await send(`/api/orders/${id}/cancel`, "POST", { key: opts.key ?? null, reason: opts.reason ?? null });
+  try { await send(`/api/orders/${id}/cancel`, "POST", { key: opts.key ?? null, reason: opts.reason ?? null }); }
+  catch (e) {
+    if (isMissing(e)) throw new ApiError(404, "Cancelling needs the server update. For now, mark the order served.");
+    throw e;
+  }
 };
 export const trackOrder = (id: number, key: string) => get<Track>(`/api/orders/${id}/track?key=${encodeURIComponent(key)}`);
 export const fetchBoard = () => get<{ preparing: number[]; ready: number[] }>("/api/board");
@@ -133,7 +171,11 @@ export type StockItem = {
 export type Movement = { id: number; ingredient: string; unit: string; change: number; reason: string; orderId: number | null; note: string | null; at: number };
 export type StockKind = "restock" | "waste" | "count" | "untrack";
 
-export const fetchInventory = () => get<StockItem[]>("/api/inventory");
+// An older API sends one "allergen" per ingredient
+export const fetchInventory = async () =>
+  (await get<(StockItem & { allergen?: string | null })[]>("/api/inventory")).map((i) => ({
+    ...i, allergens: i.allergens ?? (i.allergen ? [i.allergen] : []), usedIn: i.usedIn ?? [],
+  }));
 export const fetchMovements = () => get<Movement[]>("/api/inventory/movements?take=40");
 export const saveStockSettings = (id: number, s: { unit: string; lowAt: number | null; isAvailable: boolean }) =>
   send(`/api/inventory/${id}`, "PUT", s);

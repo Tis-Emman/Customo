@@ -108,9 +108,11 @@ The kitchen page shows a green **Live** badge when it is connected to the API.
 
 ### Staff PIN
 
-Staff screens ask for a PIN. Locally it is **1234** (set in `Customo.Api/appsettings.Development.json`). A sign-in lasts 12 hours on that device; **Lock** signs out. After 5 wrong tries the API waits a minute.
+Staff screens ask for a PIN: **1234** (set in `Customo.Api/appsettings.json`). A sign-in lasts 12 hours on that device; **Lock** signs out. After 5 wrong tries the API waits a minute.
 
-On Azure (or any server) there is no default PIN, so staff can't sign in until you set one. In the App Service, under **Settings > Environment variables**, add `Staff__Pin` (for example a 6-digit number) and restart. Optionally add `Staff__Secret` (any long random text); changing either one signs every device out.
+To change it on Azure, add `Staff__Pin` under the App Service's **Settings > Environment variables** and restart. Optionally add `Staff__Secret` (any long random text); changing either one signs every device out.
+
+If the website is newer than the API (the API has no staff login yet), the website checks the PIN itself (`NEXT_PUBLIC_STAFF_PIN`, default 1234), and the kitchen keeps Cooking/Ready on that screen only; **Served** still clears the order on the API.
 
 ### Table QR codes
 
