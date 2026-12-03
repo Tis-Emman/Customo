@@ -6,8 +6,15 @@ namespace Customo.Data;
 // Remove is used only on order items, to record an ingredient the customer left out
 public enum OptionType { Size, Extra, Swap, Remove }
 public enum OrderType { DineIn, TakeOut }
-// Why stock changed: an order used it, a delivery came in, it was thrown away, or staff counted it
-public enum StockReason { Sale, Restock, Waste, Count }
+// New -> Preparing -> Ready -> Served. Cancelled can happen before Served.
+public enum OrderStatus { New, Preparing, Ready, Served, Cancelled }
+// Why stock changed: an order used it, a delivery came in, it was thrown away, staff counted it,
+// or a cancelled order gave it back
+public enum StockReason { Sale, Restock, Waste, Count, Return }
+public enum DiscountType { None, Senior, Pwd }
+public enum PaymentMethod { Cash, Card, GCash }
+// What a dine-in party asked for from the table tablet
+public enum TableCall { Waiter, Bill }
 
 // ---------- Menu side (preloaded with seed data) ----------
 public class Category
@@ -24,6 +31,8 @@ public class MenuItem
     public Category Category { get; set; } = null!;
     public string Name { get; set; } = null!;
     public decimal Price { get; set; }
+    public string? Description { get; set; }
+    public bool IsActive { get; set; } = true;    // false = hidden from the menu (kept for old orders)
 
     // A dish's allergens come from its ingredients
     public List<MenuItemIngredient> Ingredients { get; set; } = new();
@@ -114,7 +123,14 @@ public class Order
     public int? TableNumber { get; set; }         // null for take-out
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public decimal TotalAmount { get; set; }      // recomputed on the server
-    public DateTime? CompletedAt { get; set; }    // null = still active on the kitchen screen
+    public DateTime? CompletedAt { get; set; }    // null = still active on the kitchen screen (served or cancelled sets it)
+    public OrderStatus Status { get; set; } = OrderStatus.New;
+    public DateTime? ReadyAt { get; set; }
+    public string? CancelReason { get; set; }
+    // Secret the ordering device keeps, so only it can follow or cancel its order
+    public string? Key { get; set; }
+    public int? PaymentId { get; set; }           // set once the bill with this order is paid
+    public Payment? Payment { get; set; }
 
     public List<Allergen> Allergies { get; set; } = new();   // customer's declared allergies
     public string? AllergyNote { get; set; }      // free text: allergies not on the list, dietary needs
@@ -155,6 +171,31 @@ public class DiningTable
     public string? ClaimToken { get; set; }     // secret kept in the customer's browser
     public DateTime? OccupiedAt { get; set; }   // last activity; an unused hold expires after 3 hours
     public bool HasOrdered { get; set; }        // true once this party ordered: stays occupied until staff free it
+    public TableCall? Call { get; set; }        // the party asked for a waiter or the bill
+    public DateTime? CallAt { get; set; }
+}
+
+// ---------- Billing ----------
+// One paid bill: a table's orders or one take-out order. Amounts are a snapshot at payment time.
+public class Payment
+{
+    public int Id { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public int? TableNumber { get; set; }
+    public decimal Subtotal { get; set; }
+    public DiscountType DiscountType { get; set; }
+    public int DiscountPersons { get; set; }      // seniors / PWDs in the party
+    public int Guests { get; set; }               // everyone sharing the bill
+    public decimal VatExempt { get; set; }        // VAT taken off the discounted share
+    public decimal Discount { get; set; }         // the 20%
+    public decimal VatableSales { get; set; }
+    public decimal Vat { get; set; }
+    public decimal Total { get; set; }
+    public PaymentMethod Method { get; set; }
+    public decimal Tendered { get; set; }
+    public decimal Change { get; set; }
+    public string? Reference { get; set; }        // card slip / GCash reference
+    public List<Order> Orders { get; set; } = new();
 }
 
 // ---------- DbContext ----------
@@ -174,6 +215,7 @@ public class CustomoDbContext : DbContext
     public DbSet<OrderItemOption> OrderItemOptions => Set<OrderItemOption>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<MenuItemOptionIngredient> MenuItemOptionIngredients => Set<MenuItemOptionIngredient>();
+    public DbSet<Payment> Payments => Set<Payment>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -217,6 +259,28 @@ public class CustomoDbContext : DbContext
 
         b.Entity<Order>().Property(x => x.AllergyNote).HasMaxLength(200);
         b.Entity<Order>().Ignore(x => x.NeedsAllergyAck);
+        b.Entity<Order>().Property(x => x.Status).HasConversion<string>().HasMaxLength(12).HasDefaultValue(OrderStatus.New);
+        b.Entity<Order>().Property(x => x.CancelReason).HasMaxLength(200);
+        b.Entity<Order>().Property(x => x.Key).HasMaxLength(32);
+        b.Entity<Order>().HasIndex(x => x.CreatedAt);
+        b.Entity<Order>().HasOne(o => o.Payment).WithMany(p => p.Orders).HasForeignKey(o => o.PaymentId);
+
+        b.Entity<MenuItem>().Property(x => x.Name).HasMaxLength(60);
+        b.Entity<MenuItem>().Property(x => x.Description).HasMaxLength(300);
+        b.Entity<MenuItem>().Property(x => x.IsActive).HasDefaultValue(true);
+        b.Entity<MenuItemOption>().Property(x => x.Name).HasMaxLength(40);
+        b.Entity<Ingredient>().Property(x => x.Name).HasMaxLength(60);
+        b.Entity<DiningTable>().Property(x => x.Call).HasConversion<string>().HasMaxLength(10);
+
+        b.Entity<Payment>(p =>
+        {
+            foreach (var m in new[] { "Subtotal", "VatExempt", "Discount", "VatableSales", "Vat", "Total", "Tendered", "Change" })
+                p.Property<decimal>(m).HasPrecision(10, 2);
+            p.Property(x => x.DiscountType).HasConversion<string>().HasMaxLength(10);
+            p.Property(x => x.Method).HasConversion<string>().HasMaxLength(10);
+            p.Property(x => x.Reference).HasMaxLength(60);
+            p.HasIndex(x => x.CreatedAt);
+        });
 
         // Order <-> Allergen join table
         b.Entity<Order>()
@@ -306,18 +370,18 @@ public class CustomoDbContext : DbContext
             new Category { Id = 4, Name = "Drinks" });
 
         b.Entity<MenuItem>().HasData(
-            new MenuItem { Id = 1, CategoryId = 1, Name = "Chicken Adobo", Price = 150 },
-            new MenuItem { Id = 2, CategoryId = 1, Name = "Pancit Canton", Price = 120 },
-            new MenuItem { Id = 3, CategoryId = 1, Name = "Kare-Kare", Price = 250 },
-            new MenuItem { Id = 4, CategoryId = 1, Name = "Pork Sisig", Price = 180 },
-            new MenuItem { Id = 5, CategoryId = 1, Name = "Sinigang na Baboy", Price = 200 },
-            new MenuItem { Id = 6, CategoryId = 1, Name = "Crispy Pata", Price = 450 },
-            new MenuItem { Id = 7, CategoryId = 2, Name = "Lumpiang Shanghai", Price = 100 },
-            new MenuItem { Id = 8, CategoryId = 2, Name = "Plain Rice", Price = 30 },
-            new MenuItem { Id = 9, CategoryId = 3, Name = "Halo-Halo", Price = 110 },
-            new MenuItem { Id = 10, CategoryId = 3, Name = "Leche Flan", Price = 80 },
-            new MenuItem { Id = 11, CategoryId = 4, Name = "Iced Tea", Price = 60 },
-            new MenuItem { Id = 12, CategoryId = 4, Name = "Mango Shake", Price = 90 });
+            Dish(1, 1, "Chicken Adobo", 150, "Chicken braised in soy sauce, vinegar and garlic."),
+            Dish(2, 1, "Pancit Canton", 120, "Stir-fried egg noodles with shrimp, vegetables and egg."),
+            Dish(3, 1, "Kare-Kare", 250, "Beef and vegetables in peanut sauce, with shrimp paste on the side."),
+            Dish(4, 1, "Pork Sisig", 180, "Sizzling chopped pork with onions, chili and calamansi."),
+            Dish(5, 1, "Sinigang na Baboy", 200, "Pork in sour tamarind broth with vegetables."),
+            Dish(6, 1, "Crispy Pata", 450, "Deep-fried pork leg with a soy-vinegar dip."),
+            Dish(7, 2, "Lumpiang Shanghai", 100, "Crispy pork spring rolls."),
+            Dish(8, 2, "Plain Rice", 30, "One cup of steamed rice."),
+            Dish(9, 3, "Halo-Halo", 110, "Shaved ice with milk, sweet beans, banana and toppings."),
+            Dish(10, 3, "Leche Flan", 80, "Rich caramel custard."),
+            Dish(11, 4, "Iced Tea", 60, "House-brewed and lightly sweetened."),
+            Dish(12, 4, "Mango Shake", 90, "Ripe mango blended with milk and ice."));
 
         b.Entity<Ingredient>().HasData(SeedIngredients.Select(i => new Ingredient { Id = i.Id, Name = i.Name }));
         b.Entity<MenuItemOptionIngredient>().HasData(
@@ -347,6 +411,9 @@ public class CustomoDbContext : DbContext
             Opt(18, 12, OptionType.Size, "Medium", 10),
             Opt(19, 12, OptionType.Size, "Large", 20));
     }
+
+    private static MenuItem Dish(int id, int categoryId, string name, decimal price, string description) =>
+        new() { Id = id, CategoryId = categoryId, Name = name, Price = price, Description = description };
 
     private static MenuItemOption Opt(int id, int menuItemId, OptionType type, string name, decimal delta) =>
         new() { Id = id, MenuItemId = menuItemId, Type = type, Name = name, PriceDelta = delta };

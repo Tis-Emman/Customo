@@ -150,6 +150,13 @@ namespace Customo.Api.Migrations
                     b.Property<int>("Number")
                         .HasColumnType("int");
 
+                    b.Property<string>("Call")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<DateTime?>("CallAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("ClaimToken")
                         .HasColumnType("nvarchar(max)");
 
@@ -243,7 +250,8 @@ namespace Customo.Api.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
 
                     b.Property<decimal?>("Stock")
                         .HasPrecision(10, 2)
@@ -674,9 +682,19 @@ namespace Customo.Api.Migrations
                     b.Property<int>("CategoryId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
 
                     b.Property<decimal>("Price")
                         .HasPrecision(10, 2)
@@ -693,6 +711,8 @@ namespace Customo.Api.Migrations
                         {
                             Id = 1,
                             CategoryId = 1,
+                            Description = "Chicken braised in soy sauce, vinegar and garlic.",
+                            IsActive = true,
                             Name = "Chicken Adobo",
                             Price = 150m
                         },
@@ -700,6 +720,8 @@ namespace Customo.Api.Migrations
                         {
                             Id = 2,
                             CategoryId = 1,
+                            Description = "Stir-fried egg noodles with shrimp, vegetables and egg.",
+                            IsActive = true,
                             Name = "Pancit Canton",
                             Price = 120m
                         },
@@ -707,6 +729,8 @@ namespace Customo.Api.Migrations
                         {
                             Id = 3,
                             CategoryId = 1,
+                            Description = "Beef and vegetables in peanut sauce, with shrimp paste on the side.",
+                            IsActive = true,
                             Name = "Kare-Kare",
                             Price = 250m
                         },
@@ -714,6 +738,8 @@ namespace Customo.Api.Migrations
                         {
                             Id = 4,
                             CategoryId = 1,
+                            Description = "Sizzling chopped pork with onions, chili and calamansi.",
+                            IsActive = true,
                             Name = "Pork Sisig",
                             Price = 180m
                         },
@@ -721,6 +747,8 @@ namespace Customo.Api.Migrations
                         {
                             Id = 5,
                             CategoryId = 1,
+                            Description = "Pork in sour tamarind broth with vegetables.",
+                            IsActive = true,
                             Name = "Sinigang na Baboy",
                             Price = 200m
                         },
@@ -728,6 +756,8 @@ namespace Customo.Api.Migrations
                         {
                             Id = 6,
                             CategoryId = 1,
+                            Description = "Deep-fried pork leg with a soy-vinegar dip.",
+                            IsActive = true,
                             Name = "Crispy Pata",
                             Price = 450m
                         },
@@ -735,6 +765,8 @@ namespace Customo.Api.Migrations
                         {
                             Id = 7,
                             CategoryId = 2,
+                            Description = "Crispy pork spring rolls.",
+                            IsActive = true,
                             Name = "Lumpiang Shanghai",
                             Price = 100m
                         },
@@ -742,6 +774,8 @@ namespace Customo.Api.Migrations
                         {
                             Id = 8,
                             CategoryId = 2,
+                            Description = "One cup of steamed rice.",
+                            IsActive = true,
                             Name = "Plain Rice",
                             Price = 30m
                         },
@@ -749,6 +783,8 @@ namespace Customo.Api.Migrations
                         {
                             Id = 9,
                             CategoryId = 3,
+                            Description = "Shaved ice with milk, sweet beans, banana and toppings.",
+                            IsActive = true,
                             Name = "Halo-Halo",
                             Price = 110m
                         },
@@ -756,6 +792,8 @@ namespace Customo.Api.Migrations
                         {
                             Id = 10,
                             CategoryId = 3,
+                            Description = "Rich caramel custard.",
+                            IsActive = true,
                             Name = "Leche Flan",
                             Price = 80m
                         },
@@ -763,6 +801,8 @@ namespace Customo.Api.Migrations
                         {
                             Id = 11,
                             CategoryId = 4,
+                            Description = "House-brewed and lightly sweetened.",
+                            IsActive = true,
                             Name = "Iced Tea",
                             Price = 60m
                         },
@@ -770,6 +810,8 @@ namespace Customo.Api.Migrations
                         {
                             Id = 12,
                             CategoryId = 4,
+                            Description = "Ripe mango blended with milk and ice.",
+                            IsActive = true,
                             Name = "Mango Shake",
                             Price = 90m
                         });
@@ -1204,7 +1246,8 @@ namespace Customo.Api.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
 
                     b.Property<decimal>("PriceDelta")
                         .HasPrecision(10, 2)
@@ -1513,11 +1556,32 @@ namespace Customo.Api.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int?>("PaymentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ReadyAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)")
+                        .HasDefaultValue("New");
 
                     b.Property<int?>("TableNumber")
                         .HasColumnType("int");
@@ -1534,6 +1598,10 @@ namespace Customo.Api.Migrations
                         .HasDefaultValue("DineIn");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("PaymentId");
 
                     b.ToTable("Orders");
                 });
@@ -1599,6 +1667,79 @@ namespace Customo.Api.Migrations
                     b.HasIndex("OrderItemId");
 
                     b.ToTable("OrderItemOptions");
+                });
+
+            modelBuilder.Entity("Customo.Data.Payment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Change")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Discount")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<int>("DiscountPersons")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DiscountType")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<int>("Guests")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<int?>("TableNumber")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Tendered")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<decimal>("Vat")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<decimal>("VatExempt")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<decimal>("VatableSales")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.ToTable("Payments");
                 });
 
             modelBuilder.Entity("Customo.Data.StockMovement", b =>
@@ -1731,6 +1872,15 @@ namespace Customo.Api.Migrations
                     b.Navigation("Option");
                 });
 
+            modelBuilder.Entity("Customo.Data.Order", b =>
+                {
+                    b.HasOne("Customo.Data.Payment", "Payment")
+                        .WithMany("Orders")
+                        .HasForeignKey("PaymentId");
+
+                    b.Navigation("Payment");
+                });
+
             modelBuilder.Entity("Customo.Data.OrderItem", b =>
                 {
                     b.HasOne("Customo.Data.MenuItem", "MenuItem")
@@ -1803,6 +1953,11 @@ namespace Customo.Api.Migrations
             modelBuilder.Entity("Customo.Data.OrderItem", b =>
                 {
                     b.Navigation("Options");
+                });
+
+            modelBuilder.Entity("Customo.Data.Payment", b =>
+                {
+                    b.Navigation("Orders");
                 });
 #pragma warning restore 612, 618
         }
